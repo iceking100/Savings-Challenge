@@ -2,25 +2,28 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Savings Challenge</title>
+<meta name="claude:search" content="A savings challenge tracker. Set a goal in kwacha and a number of days, get shuffled money boxes, tap each one as you save it and watch your total and graph grow. Green and gold.">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Manrope:wght@400;700&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:Arial,sans-serif;background:#015E40;color:#f6f1df;padding:20px 14px}
+:root{color-scheme:dark;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:inherit;margin:0;padding:0}
+body{font-family:Manrope,sans-serif;background:#015E40;color:#f6f1df;padding:20px 14px}
 main{max-width:520px;margin:auto}
-h1,.big{color:#f1cf66}
-h1{margin-bottom:14px}
+h1,.big{font-family:Oswald,sans-serif;color:#eac65a}
+h1{font-size:2rem;margin-bottom:14px}
 label{display:block;margin-top:12px}
-input,button{font:inherit;width:100%;padding:12px;border-radius:8px;border:1px solid #f1cf66}
+input,button{font:inherit;width:100%;padding:12px;border-radius:8px;border:1px solid #eac65a}
 input{background:#01472f;color:#fff;margin-top:4px}
-button{background:#f1cf66;color:#1d1a05;font-weight:bold;margin-top:14px}
-.big{font-size:2.6rem;font-weight:bold}
-progress{width:100%;height:16px;accent-color:#f1cf66;margin:8px 0}
+button{background:#eac65a;color:#1d1a05;font-weight:700;margin-top:14px;cursor:pointer}
+.big{font-size:2.6rem}
+progress{width:100%;height:16px;accent-color:#eac65a;margin:8px 0}
 svg{width:100%;height:120px;background:#01472f;border-radius:8px;margin:12px 0}
 #grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-#grid button{margin:0;padding:12px 0;background:#01472f;color:#f6f1df;font-size:.85rem}
-#grid button[aria-pressed=true]{background:#f1cf66;color:#1d1a05;text-decoration:line-through}
-#err{color:#ffc9c9;margin-top:8px}
+#grid button{margin:0;padding:12px 0;background:transparent;color:#f6f1df;font-size:.85rem}
+#grid button[aria-pressed=true]{background:#eac65a;color:#1d1a05;text-decoration:line-through}
+#err{color:#ffb4b4;margin-top:8px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -28,10 +31,10 @@ svg{width:100%;height:120px;background:#01472f;border-radius:8px;margin:12px 0}
 <main>
 <h1>Savings Challenge</h1>
 <form id="setup" novalidate>
-<label>How much do you want to save? (K)<input id="goal" type="number" value="30300"></label>
-<label>In how many days?<input id="days" type="number" value="100"></label>
-<label>Smallest box (K)<input id="min" type="number" value="5"></label>
-<p id="err"></p>
+<label>How much do you want to save? (K)<input id="goal" type="number" inputmode="numeric" value="30300"></label>
+<label>In how many days?<input id="days" type="number" inputmode="numeric" value="100"></label>
+<label>Smallest box (K)<input id="min" type="number" inputmode="numeric" value="5"></label>
+<p id="err" role="alert"></p>
 <button>Create my plan</button>
 </form>
 <section id="track" hidden>
@@ -39,12 +42,59 @@ svg{width:100%;height:120px;background:#01472f;border-radius:8px;margin:12px 0}
 <p id="info"></p>
 <progress id="bar" max="100" value="0"></progress>
 <p id="msg"></p>
-<svg viewBox="0 0 100 50" preserveAspectRatio="none"><path d="M0 50L100 0" stroke="#9fc9b8" stroke-dasharray="3" fill="none" vector-effect="non-scaling-stroke"/><polyline id="line" fill="none" stroke="#f1cf66" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
+<svg viewBox="0 0 100 50" preserveAspectRatio="none" role="img" aria-label="Savings so far"><path d="M0 50L100 0" stroke="#7fa595" stroke-dasharray="3" fill="none" vector-effect="non-scaling-stroke"/><polyline id="line" fill="none" stroke="#eac65a" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
 <div id="grid"></div>
 <button id="again" type="button">Start a new goal</button>
 </section>
 </main>
 <script>
 const $=id=>document.getElementById(id), KEY='savings-plan';
-let plan=null;
-try{plan=JSON.parse(
+let plan=null, armed=false;
+try{plan=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(plan))}catch(e){}};
+const K=n=>'K'+n.toLocaleString('en');
+function makeBoxes(goal,n,min){
+  const cap=Math.max(min,Math.ceil(goal*0.1),Math.ceil(goal/n*2));
+  const b=Array(n).fill(min);
+  let left=goal-min*n;
+  while(left>0){
+    const i=Math.floor(Math.random()*n);
+    const add=Math.min(left,cap-b[i],1+Math.floor(Math.random()*Math.ceil(cap/4)));
+    b[i]+=add;left-=add;
+  }
+  return b;
+}
+function render(){
+  $('setup').hidden=!!plan;$('track').hidden=!plan;
+  if(!plan)return;
+  const total=plan.ticks.reduce((s,i)=>s+plan.boxes[i],0), pct=Math.floor(total/plan.goal*100);
+  $('saved').textContent=K(total);
+  $('info').textContent=`saved of ${K(plan.goal)}. ${K(plan.goal-total)} to go, ${plan.ticks.length} of ${plan.boxes.length} boxes.`;
+  $('bar').value=pct;
+  $('msg').textContent=pct>=100?'Goal reached. You did it!':pct>=75?'Almost there, keep going!':pct>=50?'Over halfway. Do not stop now!':pct>=25?'A quarter done. Great work!':total?'Good start. Keep going!':'Tap your first box when you save it.';
+  let run=0;
+  $('line').setAttribute('points',['0,50',...plan.ticks.map((i,k)=>{run+=plan.boxes[i];return `${(k+1)/plan.boxes.length*100},${50-run/plan.goal*50}`})].join(' '));
+  $('grid').replaceChildren(...plan.boxes.map((v,i)=>{
+    const el=document.createElement('button');
+    el.type='button';el.textContent=v.toLocaleString('en');
+    el.setAttribute('aria-pressed',plan.ticks.includes(i));
+    el.onclick=()=>{plan.ticks=plan.ticks.includes(i)?plan.ticks.filter(x=>x!==i):[...plan.ticks,i];save();render();$('grid').children[i].focus({preventScroll:true})};
+    return el;
+  }));
+}
+$('setup').onsubmit=e=>{
+  e.preventDefault();
+  const goal=Number($('goal').value), n=Number($('days').value), min=Number($('min').value);
+  const ok=[goal,n,min].every(x=>Number.isInteger(x)&&x>0);
+  $('err').textContent=!ok?'Enter whole numbers above zero.':n>1000?'Use 1,000 days or fewer.':min*n>goal?'Goal is too small. Lower the days or the smallest box.':'';
+  if($('err').textContent)return;
+  plan={goal,boxes:makeBoxes(goal,n,min),ticks:[]};save();render();
+};
+$('again').onclick=()=>{
+  if(!armed){armed=true;$('again').textContent='Tap again to erase this plan';return}
+  armed=false;$('again').textContent='Start a new goal';plan=null;save();render();
+};
+render();
+</script>
+</body>
+</html>
