@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Savings Challenge</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#015E40;color:#f6f1df;padding:20px 14px}
+main{max-width:520px;margin:auto}
+h1,.big{color:#f1cf66}
+h1{margin-bottom:14px}
+label{display:block;margin-top:12px}
+input,button{font:inherit;width:100%;padding:12px;border-radius:8px;border:1px solid #f1cf66}
+input{background:#01472f;color:#fff;margin-top:4px}
+button{background:#f1cf66;color:#1d1a05;font-weight:bold;margin-top:14px}
+.big{font-size:2.6rem;font-weight:bold}
+progress{width:100%;height:16px;accent-color:#f1cf66;margin:8px 0}
+svg{width:100%;height:120px;background:#01472f;border-radius:8px;margin:12px 0}
+#grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+#grid button{margin:0;padding:12px 0;background:#01472f;color:#f6f1df;font-size:.85rem}
+#grid button[aria-pressed=true]{background:#f1cf66;color:#1d1a05;text-decoration:line-through}
+#err{color:#ffc9c9;margin-top:8px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Savings Challenge</h1>
+<form id="setup" novalidate>
+<label>How much do you want to save? (K)<input id="goal" type="number" value="30300"></label>
+<label>In how many days?<input id="days" type="number" value="100"></label>
+<label>Smallest box (K)<input id="min" type="number" value="5"></label>
+<p id="err"></p>
+<button>Create my plan</button>
+</form>
+<section id="track" hidden>
+<div class="big" id="saved"></div>
+<p id="info"></p>
+<progress id="bar" max="100" value="0"></progress>
+<p id="msg"></p>
+<svg viewBox="0 0 100 50" preserveAspectRatio="none"><path d="M0 50L100 0" stroke="#9fc9b8" stroke-dasharray="3" fill="none" vector-effect="non-scaling-stroke"/><polyline id="line" fill="none" stroke="#f1cf66" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
+<div id="grid"></div>
+<button id...
