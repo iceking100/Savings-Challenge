@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Savings Challenge</title>
+<meta name="claude:search" content="A savings challenge tracker. Set a goal in kwacha and a number of days, get shuffled money boxes, tap each one as you save it and watch your total and graph grow. Run several challenges and adjust each goal. Green and gold.">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Manrope:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:inherit;margin:0;padding:0}
+body{font-family:Manrope,sans-serif;background:#015E40;color:#f6f1df;padding:20px 14px}
+main{max-width:520px;margin:auto}
+h1,.big{font-family:Oswald,sans-serif;color:#eac65a}
+h1{font-size:2rem;margin-bottom:14px}
+label{display:block;margin-top:12px}
+input,button{font:inherit;width:100%;padding:12px;border-radius:8px;border:1px solid #eac65a}
+input{background:#01472f;color:#fff;margin-top:4px}
+button{background:#eac65a;color:#1d1a05;font-weight:700;margin-top:14px;cursor:pointer}
+.big{font-size:2.6rem}
+progress{width:100%;height:16px;accent-color:#eac65a;margin:8px 0}
+svg{width:100%;height:120px;background:#01472f;border-radius:8px;margin:12px 0}
+#grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+#grid button{margin:0;padding:12px 0;background:transparent;color:#f6f1df;font-size:.85rem}
+#grid button[aria-pressed=true]{background:#eac65a;color:#1d1a05;text-decoration:line-through}
+#tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+#tabs button{width:auto;max-width:100%;margin:0;padding:8px 12px;background:transparent;color:#f6f1df;overflow-wrap:anywhere}
+#tabs button[aria-pressed=true]{background:#eac65a;color:#1d1a05}
+#err{color:#ffb4b4;margin-top:8px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Savings Challenge</h1>
+<div id="tabs"></div>
+<form id="setup" novalidate>
+<label>What are you saving for?<input id="name" maxlength="30" placeholder="My goal"></label>
+<label>How much do you want to save? (K)<input id="goal" type="number" inputmode="numeric" value="30300"></label>
+<label>In how many days?<input id="days" type="number" inputmode="numeric" value="100"></label>
+<label>Smallest box (K)<input id="min" type="number" inputmode="numeric" value="5"></label>
+<p id="err" role="alert"></p>
+<button id="go">Create my plan</button>
+<button id="cancel" type="button">Cancel</button>
+</form>
+<section id="track" hidden>
+<div class="big" id="saved"></div>
+<p id="info"></p>
+<progress id="bar" max="100" value="0"></progress>
+<p id="msg"></p>
+<svg viewBox="0 0 100 50" preserveAspectRatio="none" role="img" aria-label="Savings so far"><path d="M0 50L100 0" stroke="#7fa595" stroke-dasharray="3" fill="none" vector-effect="non-scaling-stroke"/><polyline id="line" fill="none" stroke="#eac65a" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
+<div id="grid"></div>
+<button id="adjust" type="button">Adjust goal</button>
+<button id="add" type="button">New challenge</button>
+<button id="again" type="button">Delete this challenge</button>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id), KEY='savings-plan';
+let data={list:[],cur:0}, plan=null, mode=null, armed=false;
+try{
+  const v=JSON.parse(localStorage.getItem(KEY));
+  if(v&&v.list)data=v;else if(v&&v.boxes)data.list=[v];
+}catch(e){}
+plan=data.list[data.cur]||null;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}};
+const K=n=>'K'+n.toLocaleString('en');
+const sum=a=>a.reduce((s,x)=>s+x,0);
+function makeBoxes(goal,n,min){
+  if(n===0)return [];
+  const cap=Math.max(min,Math.ceil(goal*0.1),Math.ceil(goal/n*2));
+  const b=Array(n).fill(min);
+  let left=goal-min*n;
+  while(left>0){
+    const i=Math.floor(Math.random()*n);
+    const add=Math.min(left,cap-b[i],1+Math.floor(Math.random()*Math.ceil(cap/4)));
+    b[i]+=add;left-=add;
+  }
+  return b;
+}
+function disarm(){armed=false;$('again').textContent='Delete this challenge'}
+function open(m){
+  mode=m;disarm();
+  const edit=m==='edit';
+  $('name').value=edit?plan.name||'':'';
+  $('goal').value=edit?plan.goal:30300;
+  $('days').value=edit?plan.boxes.length:100;
+  $('min').value=edit?plan.min||Math.min(...plan.boxes):5;
+  $('err').textContent='';
+  render();scrollTo(0,0);
+}
+function render(){
+  const form=!plan||!!mode;
+  $('setup').hidden=!form;$('track').hidden=form;
+  $('go').textContent=mode==='edit'?'Save changes':'Create my plan';
+  $('cancel').hidden=!plan;
+  $('tabs').replaceChildren(...data.list.map((p,i)=>{
+    const el=document.createElement('button');
+    el.type='button';el.textContent=p.name||'Challenge '+(i+1);
+    el.setAttribute('aria-pressed',i===data.cur);
+    el.onclick=()=>{data.cur=i;plan=p;mode=null;disarm();save();render()};
+    return el;
+  }));
+  if(form)return;
+  const total=sum(plan.ticks.map(i=>plan.boxes[i])), pct=Math.floor(total/plan.goal*100);
+  $('saved').textContent=K(total);
+  $('info').textContent=`saved of ${K(plan.goal)}. ${K(plan.goal-total)} to go, ${plan.ticks.length} of ${plan.boxes.length} boxes.`;
+  $('bar').value=pct;
+  $('msg').textContent=pct>=100?'Goal reached. You did it!':pct>=75?'Almost there, keep going!':pct>=50?'Over halfway. Do not stop now!':pct>=25?'A quarter done. Great work!':total?'Good start. Keep going!':'Tap your first box when you save it.';
+  let run=0;
+  $('line').setAttribute('points',['0,50',...plan.ticks.map((i,k)=>{run+=plan.boxes[i];return `${(k+1)/plan.boxes.length*100},${50-run/plan.goal*50}`})].join(' '));
+  $('grid').replaceChildren(...plan.boxes.map((v,i)=>{
+    const el=document.createElement('button');
+    el.type='button';el.textContent=v.toLocaleString('en');
+    el.setAttribute('aria-pressed',plan.ticks.includes(i));
+    el.onclick=()=>{plan.ticks=plan.ticks.includes(i)?plan.ticks.filter(x=>x!==i):[...plan.ticks,i];save();render();$('grid').children[i].focus({preventScroll:true})};
+    return el;
+  }));
+}
+$('setup').onsubmit=e=>{
+  e.preventDefault();
+  const name=$('name').value.trim();
+  const goal=Number($('goal').value), n=Number($('days').value), min=Number($('min').value);
+  const edit=mode==='edit';
+  const done=edit?plan.ticks.map(i=>plan.boxes[i]):[];
+  const saved=sum(done), open_=n-done.length, left=goal-saved;
+  const same=edit&&goal===plan.goal&&n===plan.boxes.length&&min===(plan.min||Math.min(...plan.boxes));
+  let err='';
+  if(![goal,n,min].every(x=>Number.isInteger(x)&&x>0))err='Enter whole numbers above zero.';
+  else if(n>1000)err='Use 1,000 days or fewer.';
+  else if(!same){
+    if(open_<0||left<0)err=`You already saved ${K(saved)} in ${done.length} boxes. Choose at least that much.`;
+    else if(min*open_>left)err='Goal is too small. Lower the days or the smallest box.';
+    else if(open_===0&&left>0)err='Add more days to save the rest.';
+  }
+  $('err').textContent=err;
+  if(err)return;
+  if(edit){
+    if(!same){
+      const fresh=makeBoxes(left,open_,min);
+      if(n===plan.boxes.length){
+        plan.boxes=plan.boxes.map((v,i)=>plan.ticks.includes(i)?v:fresh.shift());
+      }else{
+        plan.boxes=[...done,...fresh];
+        plan.ticks=done.map((v,i)=>i);
+      }
+    }
+    Object.assign(plan,{name,goal,min});
+  }else{
+    plan={name,goal,min,boxes:makeBoxes(goal,n,min),ticks:[]};
+    data.cur=data.list.push(plan)-1;
+  }
+  mode=null;save();render();
+};
+$('adjust').onclick=()=>open('edit');
+$('add').onclick=()=>open('new');
+$('cancel').onclick=()=>{mode=null;render()};
+$('again').onclick=()=>{
+  if(!armed){armed=true;$('again').textContent='Tap again to erase this challenge';return}
+  data.list.splice(data.cur,1);data.cur=0;plan=data.list[0]||null;mode=null;disarm();
+  if(!plan){$('name').value='';$('goal').value=30300;$('days').value=100;$('min').value=5;$('err').textContent=''}
+  save();render();
+};
+render();
+</script>
+<script type="module">
+  // Import the functions you need from the SDKs you need
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+  import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-analytics.js";
+  // TODO: Add SDKs for Firebase products that you want to use
+  // https://firebase.google.com/docs/web/setup#available-libraries
+
+  // Your web app's Firebase configuration
+  // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+  const firebaseConfig = {
+    apiKey: "AIzaSyA4W0Rez6ofkUY14sY1ABv3KpFpPr1nZVs",
+    authDomain: "savings-challenge-d4e7c.firebaseapp.com",
+    projectId: "savings-challenge-d4e7c",
+    storageBucket: "savings-challenge-d4e7c.firebasestorage.app",
+    messagingSenderId: "233095615500",
+    appId: "1:233095615500:web:d23aa1b238ed1bd6798a29",
+    measurementId: "G-6SM51LR15M"
+  };
+
+  // Initialize Firebase
+  const app = initializeApp(firebaseConfig);
+  const analytics = getAnalytics(app);
+</script>
+</body>
+</html>
